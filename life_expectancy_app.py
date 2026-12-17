@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
@@ -31,10 +32,25 @@ RENTANG_LATIH = {
     "HIV/AIDS": (0.1, 50.6)
 }
 
+
 # Caching model
 @st.cache_resource
 def muat_model(path):
     return joblib.load(path)
+
+
+# Fungsi membaca input yang tersimpan pada URL
+def ambil_input(nama, default, minimum, maksimum):
+    try:
+        nilai = float(st.query_params.get(nama, default))
+
+        if math.isfinite(nilai) and minimum <= nilai <= maksimum:
+            return nilai
+
+        return float(default)
+
+    except (ValueError, TypeError):
+        return float(default)
 
 
 # Error handling pemuatan model
@@ -64,13 +80,32 @@ st.write(
 
 st.subheader("Masukkan Data")
 
+
+# Inisialisasi input dari URL
+konfigurasi_input = {
+    "adult": (150.0, 0.0, 1000.0),
+    "bmi": (25.0, 0.0, 100.0),
+    "schooling": (12.0, 0.0, 30.0),
+    "income": (0.70, 0.0, 1.0),
+    "hiv": (0.10, 0.0, 100.0)
+}
+
+for nama, (default, minimum, maksimum) in konfigurasi_input.items():
+    key = f"input_{nama}"
+
+    if key not in st.session_state:
+        st.session_state[key] = ambil_input(
+            nama, default, minimum, maksimum
+        )
+
+
 # Input 1
 adult_mortality = st.number_input(
     "Adult Mortality",
     min_value=0.0,
     max_value=1000.0,
-    value=150.0,
     step=1.0,
+    key="input_adult",
     help="Tingkat mortalitas dewasa."
 )
 
@@ -79,8 +114,8 @@ bmi = st.number_input(
     "BMI",
     min_value=0.0,
     max_value=100.0,
-    value=25.0,
     step=0.1,
+    key="input_bmi",
     help="Indikator BMI pada dataset."
 )
 
@@ -89,8 +124,8 @@ schooling = st.number_input(
     "Schooling (Tahun)",
     min_value=0.0,
     max_value=30.0,
-    value=12.0,
     step=0.1,
+    key="input_schooling",
     help="Rata-rata lama pendidikan."
 )
 
@@ -99,9 +134,9 @@ income = st.number_input(
     "Income Composition of Resources",
     min_value=0.0,
     max_value=1.0,
-    value=0.70,
     step=0.01,
     format="%.3f",
+    key="input_income",
     help="Indeks komposisi pendapatan."
 )
 
@@ -110,13 +145,45 @@ hiv = st.number_input(
     "HIV/AIDS",
     min_value=0.0,
     max_value=100.0,
-    value=0.10,
     step=0.1,
+    key="input_hiv",
     help="Indikator mortalitas terkait HIV/AIDS."
 )
 
+
 # Tombol prediksi
-if st.button("Prediksi Angka Harapan Hidup"):
+tombol_prediksi = st.button(
+    "Prediksi Angka Harapan Hidup"
+)
+
+
+# Menyimpan input dan status prediksi pada URL
+if tombol_prediksi:
+    st.query_params.update({
+        "adult": str(adult_mortality),
+        "bmi": str(bmi),
+        "schooling": str(schooling),
+        "income": str(income),
+        "hiv": str(hiv),
+        "prediksi": "1"
+    })
+
+
+# Memeriksa apakah input masih sama dengan prediksi terakhir
+input_tersimpan = (
+    adult_mortality == ambil_input("adult", 150, 0, 1000)
+    and bmi == ambil_input("bmi", 25, 0, 100)
+    and schooling == ambil_input("schooling", 12, 0, 30)
+    and income == ambil_input("income", 0.70, 0, 1)
+    and hiv == ambil_input("hiv", 0.10, 0, 100)
+)
+
+
+# Prediksi tetap tampil setelah halaman direfresh
+if tombol_prediksi or (
+    st.query_params.get("prediksi") == "1"
+    and input_tersimpan
+):
 
     nilai = {
         "Adult Mortality": adult_mortality,
